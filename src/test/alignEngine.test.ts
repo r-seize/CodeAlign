@@ -590,3 +590,17 @@ describe('findBlockAroundLine', () => {
         assert.deepStrictEqual(findBlockAroundLine(lines, 1), { start: 1, end: 1 });
     });
 });
+
+describe('findSeparatorIndex - template literals', () => {
+    it('ignores a separator inside a backtick template literal', () => {
+        assert.strictEqual(findSeparatorIndex('const msg = `value: ${x}`;', ':'), -1);
+    });
+
+    it('still finds a real separator outside the template literal', () => {
+        assert.strictEqual(findSeparatorIndex('const a = x ? 1 : 2;', ':'), 16);
+    });
+
+    it('still finds a separator after a closed template literal', () => {
+        assert.strictEqual(findSeparatorIndex('const msg = `hi`, next: 1', ':'), 22);
+    });
+});

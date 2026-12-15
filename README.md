@@ -99,7 +99,7 @@ Rebind anything via `Ctrl+K Ctrl+S` → search `CodeAlign`.
 | `excludedLanguages` | `[]` | Language IDs where CodeAlign is disabled |
 | `pasteAlign.enabled` | `false` | Auto-align multi-line pastes |
 | `smartAlign.multiPass` | `false` | When enabled, `Align Smart` processes **all** separators in `separators` sequentially instead of picking only the best match - useful when your code mixes `=>` and `=` for example |
-| `smartAlign.alignComments` | `true` | `Align Smart` and `Align Block at Cursor` also align trailing inline comments to the same column as a final pass - true multi-column output |
+| `smartAlign.alignComments` | `false` | `Align Smart` and `Align Block at Cursor` also align trailing inline comments to the same column as a final pass - true multi-column output. **Off by default** - see warning below |
 | `smartAlign.maxColumns` | `0` | Caps how many separators from `separators` are processed when `smartAlign.multiPass` is on. `0` = no limit |
 | `safeMode.enabled` | `false` | With `maxLineLength` set, leaves a line unchanged instead of padding it past the limit |
 | `maxLineLength` | `0` | Maximum line length CodeAlign may produce when `safeMode.enabled` is `true`. `0` = no limit |
@@ -110,6 +110,8 @@ Rebind anything via `Ctrl+K Ctrl+S` → search `CodeAlign`.
 ```
 :=  =>  ->  <-  !=  ==  =  :  |  ,
 ```
+
+> **Warning about `smartAlign.alignComments` and `;`**: the default `commentSeparators` list (`//`, `#`, `--`, `;`) includes `;` because it's a line-comment marker in some languages (assembly, Lisp, INI...). In C-like languages (JavaScript, TypeScript, Java, Go, C...) `;` is a statement terminator, not a comment - enabling `smartAlign.alignComments` there would align trailing semicolons as if they were comment markers, padding every statement needlessly. That's why this setting defaults to `false`. Only turn it on for a language/profile whose `commentSeparators` doesn't include a character your code also uses as punctuation.
 
 ### Auto-align
 
@@ -167,7 +169,7 @@ The active profile is shown in the status bar. `languageProfiles` only applies w
 
   // -- UI
   "codealign.smartAlign.multiPass":       false,
-  "codealign.smartAlign.alignComments":   true,
+  "codealign.smartAlign.alignComments":   false,
   "codealign.smartAlign.maxColumns":      0,
   "codealign.safeMode.enabled":           false,
   "codealign.maxLineLength":              0,
@@ -304,7 +306,7 @@ const user = {
   email : "a@b.c",  // contact
 };
 ```
-Both the `:` and the `//` columns are aligned in a single pass (`codealign.smartAlign.alignComments`, on by default).
+Both the `:` and the `//` columns are aligned in a single pass once you enable `codealign.smartAlign.alignComments` (off by default - see the warning above about `;` in C-like languages before turning it on).
 
 ### Align Block at Cursor
 No selection, no risk of reformatting the whole file: place the cursor inside a block and run `Ctrl+Alt+B`. CodeAlign expands to the nearest run of same-indent, non-blank lines - stopping at blank lines, indentation changes, and code fences - and aligns only that.
@@ -315,7 +317,7 @@ No selection, no risk of reformatting the whole file: place the cursor inside a 
 ## Alignment rules
 
 - **Groups:** consecutive lines, same indentation, same separator. Blank lines and indent changes are boundaries. Minimum 2 lines to align.
-- **Strings:** separators inside `'...'` or `"..."` are ignored.
+- **Strings:** separators inside `'...'`, `"..."`, or `` `...` `` (template literals) are ignored.
 - **Comments:** separators inside comment tails are ignored.
 - **Parentheses:** `=` inside `(...)` is ignored (for-loops, default params).
 - **Compound operators:** `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `~=`, `??=` are never broken.

@@ -3,6 +3,13 @@
 All notable changes to CodeAlign are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+- **`smartAlign.alignComments` misaligned trailing semicolons in C-like languages**: the default `commentSeparators` list includes `;` as a comment marker (for assembly, Lisp, INI...), but `;` is a statement terminator in JavaScript, TypeScript, Java, Go, C and similar languages. Since `smartAlign.alignComments` defaulted to `true` in 0.2.0, `Align Smart` and `Align Block at Cursor` would treat every trailing `;` as the start of a comment and pad it to a common column, visibly breaking JS/TS/Java/Go/C code. `codealign.smartAlign.alignComments` now defaults to `false`; enable it per-language/profile only where `commentSeparators` doesn't collide with your language's punctuation.
+- **`Re-align Last` and `Align All Files in Folder` skipped the comment-alignment pass**: when `smartAlign.alignComments` is enabled, `Align Smart` aligns the separator and trailing comments together, but repeating that alignment with `Re-align Last` or applying it in bulk with `Align Folder` only redid the separator step. All four entry points (`Align Smart`, `Align Block at Cursor`, `Re-align Last`, `Align Folder`) now share one code path so they stay consistent.
+- **Separators inside backtick template literals were detected as real separators**: a `:` or other configured separator inside `` `...${x}...` `` (e.g. `` `value: ${x}` ``) could be picked up as an alignment target. String-literal detection now also tracks backtick-delimited template literals, the same way it already does for `'...'` and `"..."`.
+
 ## [0.2.0] - 2026-11-21
 
 ### Added

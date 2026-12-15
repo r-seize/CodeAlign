@@ -801,20 +801,22 @@ function parenDepthAt(line: string, pos: number): number {
  * Counts unmatched single and double quotes before the position.
  */
 function isLikelyInsideString(textBefore: string, _prefix: string): boolean {
-    let inDouble = false;
-    let inSingle = false;
-    let i        = 0;
+    let inDouble   = false;
+    let inSingle   = false;
+    let inTemplate = false;
+    let i          = 0;
 
     while (i < textBefore.length) {
         const ch = textBefore[i];
-        if (ch === '\\' && (inDouble || inSingle)) {
+        if (ch === '\\' && (inDouble || inSingle || inTemplate)) {
             i += 2;
             continue;
         }
-        if (ch === '"' && !inSingle) inDouble      = !inDouble;
-        else if (ch === "'" && !inDouble) inSingle = !inSingle;
+        if      (ch === '"'  && !inSingle && !inTemplate) inDouble   = !inDouble;
+        else if (ch === "'"  && !inDouble && !inTemplate) inSingle   = !inSingle;
+        else if (ch === '`'  && !inDouble && !inSingle)   inTemplate = !inTemplate;
         i++;
     }
 
-    return inDouble || inSingle;
+    return inDouble || inSingle || inTemplate;
 }

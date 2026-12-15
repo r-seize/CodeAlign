@@ -2,7 +2,7 @@
   "name": "code-align",
   "displayName": "CodeAlign",
   "description": "Universal text alignment for VS Code - align variables, operators, comments, tables and more across any language",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "r-seize",
   "icon": "images/icon.png",
   "repository": {
@@ -332,8 +332,8 @@
         },
         "codealign.smartAlign.alignComments": {
           "type": "boolean",
-          "default": true,
-          "description": "When enabled, Align Smart and Align Block at Cursor also align trailing inline comments to the same column as a final pass, producing true multi-column alignment in one action."
+          "default": false,
+          "markdownDescription": "When enabled, Align Smart and Align Block at Cursor also align trailing inline comments to the same column as a final pass, producing true multi-column alignment in one action. **Off by default**: `commentSeparators` includes `;` for comment-based languages (asm, Lisp, INI...), but `;` is a statement terminator in C-like languages (JS, TS, Java, Go...) - enabling this globally would misalign trailing semicolons as if they were comments. Turn it on per-profile/language once your `commentSeparators` list matches what's actually a comment marker in that language."
         },
         "codealign.smartAlign.maxColumns": {
           "type": "number",

@@ -5,7 +5,6 @@ import {
   alignBySeparator,
   alignByRegex,
   alignComments,
-  alignMultiColumn,
   alignToColumn,
   alignWithChangedLines,
   detectBestSeparator,
@@ -15,6 +14,7 @@ import {
   unalignBySeparator,
   unalignComments,
   COMMENT_PREFIXES,
+  AlignOptions,
 } from './aligner/alignEngine';
 import {
   getSelectedLines,
@@ -90,7 +90,7 @@ function readConfig(editor?: vscode.TextEditor): CodeAlignConfig {
     livePreviewEnabled:      cfg.get<boolean>('livePreview.enabled', false),
     columnIndicatorEnabled:  cfg.get<boolean>('columnIndicator.enabled', true),
     smartAlignMultiPass:     cfg.get<boolean>('smartAlign.multiPass', false),
-    smartAlignComments:      cfg.get<boolean>('smartAlign.alignComments', true),
+    smartAlignComments:      cfg.get<boolean>('smartAlign.alignComments', false),
     smartAlignMaxColumns:    cfg.get<number>('smartAlign.maxColumns', 0),
     safeModeEnabled:         cfg.get<boolean>('safeMode.enabled', false),
     maxLineLength:           cfg.get<number>('maxLineLength', 0),
@@ -110,6 +110,30 @@ function enforceSafeMode(
 ): string[] {
   if (!config.safeModeEnabled || config.maxLineLength <= 0) return aligned;
   return aligned.map((line, i) => (line.length > config.maxLineLength ? (original[i] ?? line) : line));
+}
+
+/**
+ * Align by one or more separators in sequence, then - if smartAlignComments
+ * is on - align trailing inline comments as a final pass. This is the single
+ * place that combines "separator(s) + comments", so every entry point that
+ * does multi-column alignment (Align Smart, Align Block at Cursor, Re-align
+ * Last, Align Folder) stays consistent instead of re-implementing the same
+ * two steps and drifting apart.
+ */
+function alignWithOptionalComments(
+  lines: string[],
+  separators: string[],
+  config: CodeAlignConfig,
+  opts: AlignOptions
+): string[] {
+  let result = [...lines];
+  for (const sep of separators) {
+    result = alignBySeparator(result, sep, opts);
+  }
+  if (config.smartAlignComments) {
+    result = alignComments(result, config.commentPrefixes, config.commentMinSpaces, config.tabSize);
+  }
+  return result;
 }
 
 function readAutoConfig(): AutoAlignConfig {
@@ -214,13 +238,7 @@ export function activate(context: vscode.ExtensionContext): void {
         ? config.separators.slice(0, config.smartAlignMaxColumns)
         : config.separators;
 
-      let result = [...lines];
-      for (const sep of seps) {
-        result = alignBySeparator(result, sep, opts);
-      }
-      if (config.smartAlignComments) {
-        result = alignComments(result, config.commentPrefixes, config.commentMinSpaces, config.tabSize);
-      }
+      const result = alignWithOptionalComments(lines, seps, config, opts);
       if (result.join('\n') === lines.join('\n')) {
         vscode.window.showInformationMessage('CodeAlign: nothing to align in the selection.');
         return null;
@@ -250,10 +268,9 @@ export function activate(context: vscode.ExtensionContext): void {
     showAlignStatus(sep);
     lastOperation = { kind: 'separator', separator: sep };
     // Also aligns trailing inline comments to the same column in one pass
-    // (e.g. `name:` and `// comment` columns both land together).
-    return config.smartAlignComments
-      ? alignMultiColumn(lines, sep, config.commentPrefixes, opts, config.commentMinSpaces)
-      : alignBySeparator(lines, sep, opts);
+    // when smartAlignComments is on (e.g. `name:` and `// comment` columns
+    // both land together).
+    return alignWithOptionalComments(lines, [sep], config, opts);
   });
 
   // -- Align by… (QuickPick from smartSeparators) ---------------------------
@@ -573,11 +590,7 @@ export function activate(context: vscode.ExtensionContext): void {
               }
 
               const lines  = Array.from({ length: doc.lineCount }, (_, j) => doc.lineAt(j).text);
-              let   result = [...lines];
-
-              for (const sep of config.separators) {
-                result = alignBySeparator(result, sep, opts);
-              }
+              const result = alignWithOptionalComments(lines, config.separators, config, opts);
 
               if (result.join('\n') === lines.join('\n')) {
                 unchangedCount++;
@@ -985,9 +998,7 @@ export function activate(context: vscode.ExtensionContext): void {
           vscode.window.showInformationMessage('CodeAlign: no alignable separator found in the block at cursor.');
           return;
         }
-        aligned = config.smartAlignComments
-          ? alignMultiColumn(blockLines, sep, config.commentPrefixes, opts, config.commentMinSpaces)
-          : alignBySeparator(blockLines, sep, opts);
+        aligned = alignWithOptionalComments(blockLines, [sep], config, opts);
         label = `${sep} (block)`;
         lastOperation = { kind: 'separator', separator: sep };
       }
@@ -1029,16 +1040,13 @@ export function activate(context: vscode.ExtensionContext): void {
 
       switch (lastOperation.kind) {
         case 'separator':
-          aligned = alignBySeparator(sel.lines, lastOperation.separator, opts);
+          aligned = alignWithOptionalComments(sel.lines, [lastOperation.separator], config, opts);
           label   = lastOperation.separator;
           break;
-        case 'multiSeparator': {
-          let result = [...sel.lines];
-          for (const sep of lastOperation.separators) result = alignBySeparator(result, sep, opts);
-          aligned = result;
+        case 'multiSeparator':
+          aligned = alignWithOptionalComments(sel.lines, lastOperation.separators, config, opts);
           label   = lastOperation.separators.join(' · ');
           break;
-        }
         case 'comments':
           aligned = alignComments(sel.lines, config.commentPrefixes, config.commentMinSpaces, config.tabSize);
           label   = 'comments';
